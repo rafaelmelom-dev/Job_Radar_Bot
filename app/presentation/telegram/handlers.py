@@ -12,6 +12,15 @@ from aiogram.types import (
 router = Router()
 
 
+@router.message.outer_middleware()
+async def clear_pending_state_on_command(handler, message: Message, data: dict):
+    text = message.text or ""
+    state = data.get("state")
+    if text.startswith("/") and state is not None:
+        await state.clear()
+    return await handler(message, data)
+
+
 class SearchStates(StatesGroup):
     waiting_for_role = State()
     waiting_for_duration = State()
@@ -90,7 +99,7 @@ async def cmd_search(message: Message, state: FSMContext):
     )
 
 
-@router.message(SearchStates.waiting_for_role)
+@router.message(SearchStates.waiting_for_role, ~F.text.startswith("/"))
 async def process_role_input(message: Message, state: FSMContext):
     role = message.text.strip()
     await state.update_data(role=role)
@@ -184,7 +193,7 @@ async def cmd_delete_by_id(message: Message, state: FSMContext):
     await message.answer("Qual é o ID da inscrição que você deseja excluir? (digite /inscricoes para ver as inscrições e seus id's)")
 
 
-@router.message(DeleteSubscriptionStates.waiting_for_id)
+@router.message(DeleteSubscriptionStates.waiting_for_id, ~F.text.startswith("/"))
 async def process_delete_by_id_input(message: Message, state: FSMContext):
     raw_subscription_id = (message.text or "").strip()
     if not raw_subscription_id.isdecimal() or int(raw_subscription_id) <= 0:
