@@ -84,8 +84,11 @@ async def cmd_start(message: Message):
         "Eu monitoro continuamente o mercado para você, buscando vagas, validando requisitos técnicos com StackOverflow, "
         "checando cultura/salário e indicando cursos gratuitos e pagos para você preencher os requisitos.\n\n"
         "Comandos disponíveis:\n"
+        "/start - Exibir boas-vindas e a lista de comandos\n"
         "/buscar - Iniciar monitoramento de um cargo\n"
-        "/ajuda - Explicar o funcionamento",
+        "/inscricoes - Listar suas inscrições e seus IDs\n"
+        "/excluir\\_por\\_id - Excluir uma inscrição pelo ID, após confirmação\n"
+        "/excluir\\_todas - Excluir todas as suas inscrições, após confirmação",
         parse_mode="Markdown",
     )
 
