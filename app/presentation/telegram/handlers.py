@@ -17,6 +17,10 @@ class SearchStates(StatesGroup):
     waiting_for_duration = State()
 
 
+class DeleteSubscriptionStates(StatesGroup):
+    waiting_for_id = State()
+
+
 def get_duration_keyboard(role: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
@@ -41,6 +45,23 @@ def get_deletion_confirmation_keyboard() -> InlineKeyboardMarkup:
                 ),
                 InlineKeyboardButton(
                     text="Sim", callback_data="delete_confirmation:yes"
+                ),
+            ]
+        ]
+    )
+
+
+def get_delete_by_id_confirmation_keyboard(
+    subscription_id: int,
+) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Não", callback_data=f"delete_by_id:{subscription_id}:no"
+                ),
+                InlineKeyboardButton(
+                    text="Sim", callback_data=f"delete_by_id:{subscription_id}:yes"
                 ),
             ]
         ]
@@ -142,16 +163,104 @@ async def cmd_inscricoes(message: Message):
         use_case = ListSubscriptionsUseCase(sub_repo, notification)
         await use_case.execute(chat_id)
 
-    await message.answer("Use /delete_all para deletar todas as incrições.")
+    await message.answer(
+        "Use /excluir_por_id para excluir uma inscrição específica ou "
+        "/excluir_todas para excluir todas as suas inscrições."
+    )
 
 
-@router.message(Command("delete_all"))
+@router.message(Command("excluir_todas"))
 async def cmd_delete_all(message: Message, state: FSMContext):
     await message.answer(
         "Quer mesmo deletar todas as incrições ?",
         reply_markup=get_deletion_confirmation_keyboard(),
         parse_mode="Markdown",
     )
+
+
+@router.message(Command("excluir_por_id"))
+async def cmd_delete_by_id(message: Message, state: FSMContext):
+    await state.set_state(DeleteSubscriptionStates.waiting_for_id)
+    await message.answer("Qual é o ID da inscrição que você deseja excluir? (digite /inscricoes para ver as inscrições e seus id's)")
+
+
+@router.message(DeleteSubscriptionStates.waiting_for_id)
+async def process_delete_by_id_input(message: Message, state: FSMContext):
+    raw_subscription_id = (message.text or "").strip()
+    if not raw_subscription_id.isdecimal() or int(raw_subscription_id) <= 0:
+        await message.answer("O ID deve ser um número inteiro positivo. Tente novamente.")
+        return
+
+    subscription_id = int(raw_subscription_id)
+    chat_id = message.from_user.id
+
+    from app.application.use_cases.delete_subscription_by_id import (
+        DeleteSubscriptionByIdUseCase,
+    )
+    from app.infrastructure.database.session import AsyncSessionLocal
+    from app.infrastructure.repositories.sql_subscription_repository import (
+        SqlSubscriptionRepository,
+    )
+
+    async with AsyncSessionLocal() as session:
+        use_case = DeleteSubscriptionByIdUseCase(SqlSubscriptionRepository(session))
+        subscription = await use_case.get_owned_subscription(
+            chat_id=chat_id, subscription_id=subscription_id
+        )
+
+    await state.clear()
+    if subscription is None:
+        await message.answer("Essa inscrição não existe.")
+        return
+
+    await message.answer(
+        f"Deseja mesmo excluir a inscrição #{subscription_id} "
+        f"({subscription.role})?",
+        reply_markup=get_delete_by_id_confirmation_keyboard(subscription_id),
+    )
+
+
+@router.callback_query(F.data.startswith("delete_by_id:"))
+async def process_delete_by_id_confirmation(callback: CallbackQuery):
+    parts = (callback.data or "").split(":")
+    if len(parts) != 3 or parts[2] not in {"yes", "no"}:
+        await callback.answer("Ação inválida.", show_alert=True)
+        return
+
+    try:
+        subscription_id = int(parts[1])
+    except ValueError:
+        await callback.answer("Ação inválida.", show_alert=True)
+        return
+
+    if subscription_id <= 0:
+        await callback.answer("Ação inválida.", show_alert=True)
+        return
+
+    if parts[2] == "no":
+        await callback.message.edit_text("Exclusão cancelada. Nenhuma inscrição foi removida.")
+        await callback.answer()
+        return
+
+    from app.application.use_cases.delete_subscription_by_id import (
+        DeleteSubscriptionByIdUseCase,
+    )
+    from app.infrastructure.database.session import AsyncSessionLocal
+    from app.infrastructure.repositories.sql_subscription_repository import (
+        SqlSubscriptionRepository,
+    )
+
+    async with AsyncSessionLocal() as session:
+        use_case = DeleteSubscriptionByIdUseCase(SqlSubscriptionRepository(session))
+        deleted = await use_case.execute(
+            chat_id=callback.from_user.id, subscription_id=subscription_id
+        )
+
+    if deleted:
+        await callback.message.edit_text("A inscrição foi excluída com sucesso.")
+    else:
+        await callback.message.edit_text("Essa inscrição não existe.")
+    await callback.answer()
 
 
 @router.callback_query(F.data.startswith("delete_confirmation:"))

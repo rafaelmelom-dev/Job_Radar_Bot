@@ -87,6 +87,58 @@ class SqlSubscriptionRepository(SubscriptionRepository):
 
         await self.session.commit()
 
+    async def delete_by_id(self, chat_id: int, subscription_id: int) -> bool:
+        owned_subscription = await self.session.execute(
+            select(SubscriptionModel.id)
+            .where(
+                SubscriptionModel.id == subscription_id,
+                SubscriptionModel.telegram_chat_id == chat_id,
+            )
+            .with_for_update()
+        )
+        if owned_subscription.scalar_one_or_none() is None:
+            return False
+
+        try:
+            await self.session.execute(
+                delete(NotificationLogModel).where(
+                    NotificationLogModel.subscription_id == subscription_id
+                )
+            )
+            result = await self.session.execute(
+                delete(SubscriptionModel).where(
+                    SubscriptionModel.id == subscription_id,
+                    SubscriptionModel.telegram_chat_id == chat_id,
+                )
+            )
+            await self.session.commit()
+            return result.rowcount > 0
+        except Exception:
+            await self.session.rollback()
+            raise
+
+    async def get_by_id(
+        self, chat_id: int, subscription_id: int
+    ) -> SearchSubscription | None:
+        result = await self.session.execute(
+            select(SubscriptionModel).where(
+                SubscriptionModel.id == subscription_id,
+                SubscriptionModel.telegram_chat_id == chat_id,
+            )
+        )
+        model = result.scalar_one_or_none()
+        if model is None:
+            return None
+
+        return SearchSubscription(
+            id=model.id,
+            telegram_chat_id=model.telegram_chat_id,
+            role=model.role,
+            duration_days=model.duration_days,
+            is_active=model.is_active,
+            created_at=model.created_at,
+        )
+
     async def deactivate_expired(self) -> None:
         stmt = (
             update(SubscriptionModel)

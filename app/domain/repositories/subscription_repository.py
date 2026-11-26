@@ -21,5 +21,15 @@ class SubscriptionRepository(ABC):
         pass
 
     @abstractmethod
+    async def delete_by_id(self, chat_id: int, subscription_id: int) -> bool:
+        pass
+
+    @abstractmethod
+    async def get_by_id(
+        self, chat_id: int, subscription_id: int
+    ) -> SearchSubscription | None:
+        pass
+
+    @abstractmethod
     async def deactivate_expired(self) -> None:
         pass
