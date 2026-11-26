@@ -1,5 +1,7 @@
 import asyncio
+
 from app.infrastructure.database.session import init_db
+
 
 async def run():
     print("Criando tabelas no PostgreSQL...")

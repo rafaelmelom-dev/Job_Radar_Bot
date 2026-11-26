@@ -26,13 +26,6 @@ class JobRepository(ABC):
 
     @abstractmethod
     async def get_unnotified_jobs_for_subscription(
-        self, subscription_id: int, role: str, limit: int = 10
-    ) -> list[Job]:
-        pass
-
-    @abstractmethod
-    async def get_unnotified_jobs_for_subscription(
         self, subscription_id: int, telegram_chat_id: int, role: str, limit: int = 10
     ) -> list[Job]:
         pass
-

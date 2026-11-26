@@ -130,7 +130,7 @@ async def scrape_keyword(page: Page, keyword: str) -> CompanyInfo | None:
         info = await extract_company_info(page)
         # print_company_info(info)
         return info
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - scraper returns None on any page failure
         print(f"[ERRO] '{keyword}': {e}")
         return None
 

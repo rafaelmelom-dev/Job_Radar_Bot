@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
-from typing import List
+
 from app.domain.entities.subscription import SearchSubscription
+
 
 class SubscriptionRepository(ABC):
     @abstractmethod
@@ -8,7 +9,15 @@ class SubscriptionRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_active_subscriptions(self) -> List[SearchSubscription]:
+    async def get_active_subscriptions(self) -> list[SearchSubscription]:
+        pass
+
+    @abstractmethod
+    async def get_active_subscriptions_by_id(self, chat_id: int) -> list[SearchSubscription]:
+        pass
+
+    @abstractmethod
+    async def delete_all_by_id(self, chat_id: int) -> None:
         pass
 
     @abstractmethod

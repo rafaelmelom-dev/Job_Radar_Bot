@@ -1,5 +1,6 @@
-import os
 import logging
+import os
+
 from celery import Celery
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,7 @@ def execute_radar_cycle(self):
     - retry_jitter: adiciona aleatoriedade para evitar picos simultâneos no servidor.
     """
     import asyncio
+
     from app.main import run_background_radar
 
     logger.info(
@@ -45,4 +47,4 @@ def execute_radar_cycle(self):
         logger.error(
             f"Tentativa {self.request.retries + 1} falhou: {exc}. Agendando retentativa..."
         )
-        raise exc
+        raise

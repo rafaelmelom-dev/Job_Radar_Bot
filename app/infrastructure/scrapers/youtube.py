@@ -117,7 +117,7 @@ def main():
 
         try:
             videos = buscar_youtube(termo, limite)
-        except Exception as erro:
+        except Exception as erro:  # noqa: BLE001 - skip failed search terms and continue
             print(f"Erro na busca: {erro}\n")
             continue
 

@@ -1,7 +1,10 @@
 import html
+
 from aiogram import Bot
 from aiogram.enums import ParseMode
+
 from app.domain.entities.job import Job
+from app.domain.entities.subscription import SearchSubscription
 
 
 class TelegramNotificationService:
@@ -90,5 +93,29 @@ class TelegramNotificationService:
                 parse_mode=ParseMode.HTML,
                 disable_web_page_preview=True,
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - notification errors are reported, not propagated
             print(f"Erro ao enviar alerta para {chat_id}: {e}")
+
+    async def send_subscriptions(self, chat_id: int, subs: list[SearchSubscription]):
+        title = "<b>Lista de inscrições</b>"
+        subs_text = "".join([
+            f"[{sub.id}] <b>{sub.role}</b> durante {sub.duration_days} dias desde {sub.created_at.day}/{sub.created_at.month}.\n"
+            for sub in subs
+        ])
+
+        if subs_text == "":
+            subs_text = "Sem incrições no momento."
+
+        message = (
+            f"{title}\n\n{subs_text}"
+        )
+
+        try:
+            await self.bot.send_message(
+                chat_id=chat_id,
+                text=message,
+                parse_mode=ParseMode.HTML,
+                disable_web_page_preview=True
+            )
+        except Exception as e:  # noqa: BLE001 - notification errors are reported, not propagated
+            print(f"Erro ao enviar as inscrições para {chat_id}: {e}")

@@ -3,7 +3,6 @@
 import hashlib
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import List, Optional
 
 
 @dataclass
@@ -42,9 +41,9 @@ class Job:
     company: CompanyInfo = field(
         default_factory=lambda: CompanyInfo("", 0.0, 0, 0, "", "")
     )
-    external_id: Optional[str] = None
-    technical_requirements: List[str] = field(default_factory=list)
-    courses: List[Course] = field(default_factory=list)
+    external_id: str | None = None
+    technical_requirements: list[str] = field(default_factory=list)
+    courses: list[Course] = field(default_factory=list)
     created_at: datetime = field(default_factory=datetime.utcnow)
     job_hash: str = ""
 

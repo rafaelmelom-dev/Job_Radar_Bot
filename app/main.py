@@ -1,17 +1,19 @@
 import asyncio
 import logging
 import os
+
 from aiogram import Bot, Dispatcher
-from app.infrastructure.database.session import AsyncSessionLocal, engine
-from app.presentation.telegram.handlers import router as telegram_router
+
+from app.application.use_cases.process_radar import ProcessRadarUseCase
+from app.infrastructure.database.session import AsyncSessionLocal
+from app.infrastructure.repositories.sql_job_repository import SqlJobRepository
 from app.infrastructure.repositories.sql_subscription_repository import (
     SqlSubscriptionRepository,
 )
-from app.infrastructure.repositories.sql_job_repository import SqlJobRepository
 from app.infrastructure.scrapers.linkedin_scraper import LinkedInScraperService
 from app.infrastructure.services.enrichment_service import DataEnrichmentService
 from app.infrastructure.telegram.bot_service import TelegramNotificationService
-from app.application.use_cases.process_radar import ProcessRadarUseCase
+from app.presentation.telegram.handlers import router as telegram_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

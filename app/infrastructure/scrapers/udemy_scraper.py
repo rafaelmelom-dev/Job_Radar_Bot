@@ -3,7 +3,6 @@ import logging
 import os
 import re
 import urllib.parse
-from typing import List
 
 import aiohttp
 from playwright.sync_api import sync_playwright
@@ -52,12 +51,12 @@ class UdemyScraper:
         self.client_id = os.getenv("UDEMY_CLIENT_ID", "")
         self.client_secret = os.getenv("UDEMY_CLIENT_SECRET", "")
 
-    def _scrape_playwright_sync(self, query: str, max_cursos: int = 1) -> List[Course]:
+    def _scrape_playwright_sync(self, query: str, max_cursos: int = 1) -> list[Course]:
         """
         Executa a raspagem de cursos no catálogo da Udemy via Playwright Headless,
         incorporando mitigação de Cloudflare e sanitização LGPD ativa (udemy_v011.py).
         """
-        cursos_coletados: List[Course] = []
+        cursos_coletados: list[Course] = []
         search_url = f"https://www.udemy.com/courses/search/?q={urllib.parse.quote_plus(query)}&src=ukw"
 
         try:
@@ -108,7 +107,7 @@ class UdemyScraper:
 
                 try:
                     page.wait_for_selector("a[href*='/course/']", timeout=5000)
-                except Exception:
+                except Exception:  # noqa: BLE001, S110 - missing selector is an expected empty result
                     pass
 
                 # Rolagem progressiva para disparo de lazy-loading
@@ -180,7 +179,7 @@ class UdemyScraper:
 
                 browser.close()
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - scraping is best-effort
             logger.warning(f"Raspagem Playwright da Udemy falhou para '{query}': {e}")
 
         # Fallback limpo caso nenhuma extração dinâmica obtenha sucesso
@@ -199,7 +198,7 @@ class UdemyScraper:
 
     async def get_courses(
         self, tag: str, session: aiohttp.ClientSession, max_cursos: int = 1
-    ) -> List[Course]:
+    ) -> list[Course]:
         """
         Orquestra a busca na Udemy: utiliza a REST API oficial caso as chaves existam,
         ou delega para a extração do scraper Playwright com sanitização LGPD.
@@ -229,7 +228,7 @@ class UdemyScraper:
                                 )
                             )
                         return courses
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - API failure falls back to browser scraping
                 logger.error(f"Erro na chamada da API oficial Udemy: {e}")
 
         loop = asyncio.get_running_loop()

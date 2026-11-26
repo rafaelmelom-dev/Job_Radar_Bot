@@ -1,7 +1,8 @@
 import logging
+
 from app.domain.entities.subscription import SearchSubscription
-from app.domain.repositories.subscription_repository import SubscriptionRepository
 from app.domain.repositories.job_repository import JobRepository
+from app.domain.repositories.subscription_repository import SubscriptionRepository
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +37,7 @@ class SubscribeRoleUseCase:
                 if not await self.job_repo.exists_by_hash(raw_job.job_hash):
                     enriched_job = await self.enrichment_service.enrich(raw_job)
                     await self.job_repo.save(enriched_job)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - scraper/enrichment failures are non-fatal
             logger.error(f"Erro na varredura inicial para '{role}': {e}")
 
         # 3. Busca vagas compatíveis NUNCA enviadas a este usuário
@@ -49,7 +50,7 @@ class SubscribeRoleUseCase:
             try:
                 await self.notification_service.send_job_alert(chat_id, job)
                 await self.job_repo.mark_notified(saved_sub.id, job.id)
-            except Exception as notif_err:
+            except Exception as notif_err:  # noqa: BLE001 - continue after per-job notification failure
                 logger.error(
                     f"Erro ao enviar vaga {job.id} para chat {chat_id}: {notif_err}"
                 )

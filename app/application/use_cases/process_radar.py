@@ -1,6 +1,5 @@
 import logging
-from typing import List
-from app.domain.entities.job import Job
+
 from app.domain.repositories.job_repository import JobRepository
 from app.domain.repositories.subscription_repository import SubscriptionRepository
 
@@ -26,8 +25,8 @@ class ProcessRadarUseCase:
         try:
             await self.subscription_repo.deactivate_expired()
             active_subs = await self.subscription_repo.get_active_subscriptions()
-        except Exception as e:
-            logger.error(f"Erro ao buscar assinaturas ativas no banco: {e}", exc_info=True)
+        except Exception:
+            logger.exception("Erro ao buscar assinaturas ativas no banco")
             raise  
 
         logger.info(f"Processando radar para {len(active_subs)} assinaturas ativas.")
@@ -61,6 +60,9 @@ class ProcessRadarUseCase:
                             await self.notification_service.send_job_alert(sub.telegram_chat_id, target_job)
                             await self.job_repo.mark_notified(sub.id, target_job.id)
 
-            except Exception as role_err:
-                logger.error(f"Falha transitória ao buscar vagas para o cargo '{role}': {role_err}", exc_info=True)
+            except Exception:
+                logger.exception(
+                    "Falha transitória ao buscar vagas para o cargo '%s'",
+                    role,
+                )
                 continue

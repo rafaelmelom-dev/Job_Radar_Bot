@@ -1,26 +1,51 @@
-from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
 
 router = Router()
+
 
 class SearchStates(StatesGroup):
     waiting_for_role = State()
     waiting_for_duration = State()
 
+
 def get_duration_keyboard(role: str) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [
-            InlineKeyboardButton(text="15 Dias", callback_data=f"dur:15:{role}"),
-            InlineKeyboardButton(text="30 Dias", callback_data=f"dur:30:{role}"),
-        ],
-        [
-            InlineKeyboardButton(text="45 Dias", callback_data=f"dur:45:{role}"),
-            InlineKeyboardButton(text="60 Dias", callback_data=f"dur:60:{role}"),
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="15 Dias", callback_data=f"dur:15:{role}"),
+                InlineKeyboardButton(text="30 Dias", callback_data=f"dur:30:{role}"),
+            ],
+            [
+                InlineKeyboardButton(text="45 Dias", callback_data=f"dur:45:{role}"),
+                InlineKeyboardButton(text="60 Dias", callback_data=f"dur:60:{role}"),
+            ],
         ]
-    ])
+    )
+
+
+def get_deletion_confirmation_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Não", callback_data="delete_confirmation:no"
+                ),
+                InlineKeyboardButton(
+                    text="Sim", callback_data="delete_confirmation:yes"
+                ),
+            ]
+        ]
+    )
+
 
 @router.message(Command("start"))
 async def cmd_start(message: Message):
@@ -31,16 +56,18 @@ async def cmd_start(message: Message):
         "Comandos disponíveis:\n"
         "/buscar - Iniciar monitoramento de um cargo\n"
         "/ajuda - Explicar o funcionamento",
-        parse_mode="Markdown"
+        parse_mode="Markdown",
     )
+
 
 @router.message(Command("buscar"))
 async def cmd_search(message: Message, state: FSMContext):
     await state.set_state(SearchStates.waiting_for_role)
     await message.answer(
         "🔎 Qual cargo ou área você deseja monitorar?\n*(Exemplo: Desenvolvedor Python, Data Scientist, DevOps)*",
-        parse_mode="Markdown"
+        parse_mode="Markdown",
     )
+
 
 @router.message(SearchStates.waiting_for_role)
 async def process_role_input(message: Message, state: FSMContext):
@@ -50,8 +77,9 @@ async def process_role_input(message: Message, state: FSMContext):
     await message.answer(
         f"Ótimo! Por quanto tempo devo manter o radar ativo para *{role}*?",
         reply_markup=get_duration_keyboard(role),
-        parse_mode="Markdown"
+        parse_mode="Markdown",
     )
+
 
 @router.callback_query(F.data.startswith("dur:"))
 async def process_duration_selection(callback: CallbackQuery, state: FSMContext):
@@ -59,17 +87,19 @@ async def process_duration_selection(callback: CallbackQuery, state: FSMContext)
     days = int(days)
     chat_id = callback.from_user.id
 
+    from app.application.use_cases.subscribe_role import SubscribeRoleUseCase
     from app.infrastructure.database.session import AsyncSessionLocal
-    from app.infrastructure.repositories.sql_subscription_repository import SqlSubscriptionRepository
     from app.infrastructure.repositories.sql_job_repository import SqlJobRepository
+    from app.infrastructure.repositories.sql_subscription_repository import (
+        SqlSubscriptionRepository,
+    )
     from app.infrastructure.scrapers.linkedin_scraper import LinkedInScraperService
     from app.infrastructure.services.enrichment_service import DataEnrichmentService
     from app.infrastructure.telegram.bot_service import TelegramNotificationService
-    from app.application.use_cases.subscribe_role import SubscribeRoleUseCase
 
     await callback.message.edit_text(
         f"⏳ *Ativando radar para '{role}' e buscando vagas disponíveis...*",
-        parse_mode="Markdown"
+        parse_mode="Markdown",
     )
 
     async with AsyncSessionLocal() as session:
@@ -79,7 +109,9 @@ async def process_duration_selection(callback: CallbackQuery, state: FSMContext)
         enrichment = DataEnrichmentService()
         notification = TelegramNotificationService(callback.bot)
 
-        use_case = SubscribeRoleUseCase(sub_repo, job_repo, scraper, enrichment, notification)
+        use_case = SubscribeRoleUseCase(
+            sub_repo, job_repo, scraper, enrichment, notification
+        )
         sub = await use_case.execute(chat_id=chat_id, role=role, days=days)
 
     await callback.message.answer(
@@ -87,6 +119,68 @@ async def process_duration_selection(callback: CallbackQuery, state: FSMContext)
         f"🎯 *Cargo:* {role}\n"
         f"⏱ *Vigência:* {days} dias (Até {sub.expires_at.strftime('%d/%m/%Y')})\n\n"
         f"As vagas encontradas no momento já foram enviadas acima! Novas oportunidades serão enviadas automaticamente.",
-        parse_mode="Markdown"
+        parse_mode="Markdown",
     )
     await state.clear()
+
+
+@router.message(Command("inscricoes"))
+async def cmd_inscricoes(message: Message):
+    chat_id = message.from_user.id
+
+    from app.application.use_cases.list_subscriptions import ListSubscriptionsUseCase
+    from app.infrastructure.database.session import AsyncSessionLocal
+    from app.infrastructure.repositories.sql_subscription_repository import (
+        SqlSubscriptionRepository,
+    )
+    from app.infrastructure.telegram.bot_service import TelegramNotificationService
+
+    async with AsyncSessionLocal() as session:
+        sub_repo = SqlSubscriptionRepository(session)
+        notification = TelegramNotificationService(message.bot)
+
+        use_case = ListSubscriptionsUseCase(sub_repo, notification)
+        await use_case.execute(chat_id)
+
+    await message.answer("Use /delete_all para deletar todas as incrições.")
+
+
+@router.message(Command("delete_all"))
+async def cmd_delete_all(message: Message, state: FSMContext):
+    await message.answer(
+        "Quer mesmo deletar todas as incrições ?",
+        reply_markup=get_deletion_confirmation_keyboard(),
+        parse_mode="Markdown",
+    )
+
+
+@router.callback_query(F.data.startswith("delete_confirmation:"))
+async def process_delete_all(callback: CallbackQuery):
+    chat_id = callback.from_user.id
+
+    _, confirmation = callback.data.split(":")
+
+    if confirmation == "no":
+        await callback.message.edit_text("Nenhuma inscrição foi deletada.")
+        return
+
+    from app.application.use_cases.delete_all import DeleteAllUseCase
+    from app.infrastructure.database.session import AsyncSessionLocal
+    from app.infrastructure.repositories.sql_subscription_repository import (
+        SqlSubscriptionRepository,
+    )
+
+    async with AsyncSessionLocal() as session:
+        sub_repo = SqlSubscriptionRepository(session)
+
+        use_case = DeleteAllUseCase(sub_repo)
+        try:
+            await use_case.execute(chat_id)
+        except Exception as e:  # noqa: BLE001 - report failure to the user at the handler boundary
+            print(e)
+            await callback.message.edit_text(
+                "Não conseguimos deletar todas as suas incrições"
+            )
+            return
+
+    await callback.message.edit_text("Todas as incrições foram deletadas com sucesso")

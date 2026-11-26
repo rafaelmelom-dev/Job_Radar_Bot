@@ -1,9 +1,8 @@
 import asyncio
-from dataclasses import dataclass, asdict
-from typing import Optional
+from dataclasses import asdict, dataclass
 
 import pandas as pd
-from playwright.async_api import async_playwright, Browser, BrowserContext, Page
+from playwright.async_api import Browser, BrowserContext, Page, async_playwright
 from playwright_stealth import Stealth
 
 HEADERS = {
@@ -121,10 +120,10 @@ def print_tag_info(info: TagInfo) -> None:
     print(f"Tag: {info.nome}")
     print(f"Perguntas: {info.quantidade_perguntas}")
     print(f"Link: {info.link}")
-    print("")
+    print()
 
 
-async def scrape_page(page: Page, numero: int) -> Optional[list[TagInfo]]:
+async def scrape_page(page: Page, numero: int) -> list[TagInfo] | None:
     """Processa uma página: navega e extrai as tags."""
     try:
         await navigate_to_tags(page, numero)
@@ -132,7 +131,7 @@ async def scrape_page(page: Page, numero: int) -> Optional[list[TagInfo]]:
         # for t in tags:
         #     print_tag_info(t)
         return tags
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - scraper returns None on any page failure
         print(f"[ERRO] página {numero}: {e}")
         return None
 

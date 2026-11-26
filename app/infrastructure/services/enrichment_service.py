@@ -1,13 +1,11 @@
 import asyncio
-import html
 import logging
-import os
 import re
 
 import aiohttp
 
 from app.domain.entities.job import CompanyInfo, Course, Job
-from app.infrastructure.scrapers import glassdoor, youtube, StackOverflow, udemy_scraper
+from app.infrastructure.scrapers import StackOverflow, glassdoor, udemy_scraper, youtube
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +62,7 @@ class DataEnrichmentService:
         """Busca vídeos reais via YouTube"""
         try:
             courses_scraped = await asyncio.to_thread(youtube.buscar_youtube, tag, limit)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - enrichment is best-effort
             logger.warning("Falha ao buscar cursos no YouTube para %r: %s", tag, e)
             return []
 
